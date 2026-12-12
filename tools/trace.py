@@ -164,8 +164,8 @@ def _print_round(rnd: int, qa: int, qp: int, al: int, bl: int, t: int,
         print("    Channel predictions (opponent next move)")
         for c, d in dists.items():
             print(f"      {_pad(c, 8)}: {_top(d, None if wide else 3)}")
-        print(f"    Opponent mix: {_top(model.opp_weights(qa, qp, legal),
-                                  None if wide else 4)}")
+        opp_mix = _top(model.opp_weights(qa, qp, legal), None if wide else 4)
+        print(f"    Opponent mix: {opp_mix}")
         if getattr(model, "steps", 0):
             print(f"    Cumulative logloss  {model.summary()}")
     elif model is not None and hasattr(model, "_use_context"):
@@ -177,8 +177,9 @@ def _print_round(rnd: int, qa: int, qp: int, al: int, bl: int, t: int,
             top3 = "  ".join(f"{k} {v:.2f}" for k, v in
                              sorted(w.items(), key=lambda kv: -kv[1])[:3])
         print(f"    Gate       -> {pick}    top-3 type posterior: {top3}")
-        print(f"    Opponent model: {_top(info.get('opp_policy', {}).get((qa, qp), {}),
-                                  None if wide else 4)}")
+        opp_policy = _top(info.get("opp_policy", {}).get((qa, qp), {}),
+                          None if wide else 4)
+        print(f"    Opponent model: {opp_policy}")
 
     if qrow:
         qs = "  ".join(f"{m} {v:+.3f}" for m, v in
