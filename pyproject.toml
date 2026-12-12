@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "courage"
+version = "5.0.0"
+description = "Courage (勇气) - game algorithms and engineering implementation (B+C refactor)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24",   # used by the learning layer only
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+include = ["courage*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

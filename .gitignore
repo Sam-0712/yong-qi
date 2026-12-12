@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+
+# Logs
+*.log
+
+# WorkBuddy assistant workspace
+.workbuddy/
+
+# IDE
+.vscode/
+.idea/
+
+# Build artifacts
+dist/
+build/
+
+# Local state sync (shared across machines, not in git)
+/docs/
+
+# Generated artifacts (policy tables / model weights, on demand)
+data/artifacts/
+
+# Match records (analysis material, generated locally)
+data/records/
+
+# Cross-session memory database (generated locally)
+data/belief.db
+
+# Caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Experiment outputs / archives (never committed, kept locally)
+/data/
+/attic/
+
+# ── Repo hygiene (2026-12): keep the published tree minimal ──
+# Tests live in the private development repo; public CI runs smoke checks.
+/tests/
+# Browser demo (abandoned) is not published.
+/web/
+# One-off experiment drivers (kept on disk for reproducibility, not published).
+/tools/exp_*.py
+# Archived docs / old README / experiment reports.
+/attic/
+# Dev-only helpers kept on disk: smoke test, RL experiments, JS bench.
+/tools/selfcheck.py
+/tools/reward_distill.py
+/tools/rl_finetune.py
+/tools/web_bench.js
