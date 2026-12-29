@@ -36,9 +36,15 @@ instead of being stuck on an old version because I copied the defaults once.
                             (3.7% of decisions trigger cycle breaking)
     opening         "safe"  the opening move comes from the opening book, not BR -- guards
                             against "the opponent playing off our opening move"
-    round_total     15      round-annealing baseline. Changing it to 1 (p=1 from the first
-                            move) measured (1,1) win rate 96% -> 79%, showing annealing is not
-                            decoration
+    round_total     10      round-annealing baseline. The exact equilibrium game length is
+                            4-11 rounds by start state ((3,3) mean 5.4 / median 4, (1,1) 9.3,
+                            (5,5) 11.3) — mode-0 equilibrium self-play; games against the
+                            scripted patterns are shorter (~4-6 rounds). At 15 the ramp only
+                            reached p=0.29 at the (3,3) median (step_cost x1.87), at 10 it
+                            reaches p=0.44 (x2.33), so the ramp steepens inside the typical
+                            game rather than starting after it. Changing it to 1 (p=1 from
+                            the first move) measured (1,1) win rate 96% -> 79%, showing
+                            annealing is not decoration
     urgency         3.0     late-game step_cost x4, forcing out a breakthrough move; set to 0
                             there is no gain
     step_cost       0.03    same as above; set to 0 it only slightly lowers regret at (3,3),
@@ -112,7 +118,7 @@ STABLE_PINS: Dict[str, Any] = {
     "anti_loop": True,
     "loop_risk": 0.9,
     "opening": "safe",
-    "round_total": 15,
+    "round_total": 10,
     "urgency": 3.0,
     "step_cost": 0.03,
     "zero_penalty": 0.15,

@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 import random
 from dataclasses import dataclass
-from typing import Optional
+from typing import Dict, Optional
 
 from .agents import PRIORS, OnlineBRAgent
 from .policy.settings import PlaySettings
@@ -38,7 +38,7 @@ class PlayerConfig:
     # performance knobs
     difficulty: float = 1.0
     style: str = "balanced"
-    noise: float = 0.0
+    noise: float = 0.0                        # uniform-mix sampling noise; 0.0 in both modes (mode 1 at 0.3 was measured to cost 11-14pp win rate with no timeout gain)
     # opponent model: type posterior (default) or context learning model (preferred when context_file is non-empty)
     type_posterior: bool = True
     context_file: str = "data/artifacts/context_all.json"
@@ -58,7 +58,7 @@ class PlayerConfig:
     opening: str = "safe"                     # "safe"=sample the opening book / "off"=BR decides the opening move
     zero_penalty: float = 0.15                # zero penalty: discount the continuation value of pushing qi to 0
     loop_risk: float = 0.9                    # probability of picking a "change the qi" move when breaking a cycle
-    round_total: int = 15                     # expected game length (round-annealing baseline)
+    round_total: int = 10                     # expected game length (round-annealing baseline); exact equilibrium length is 4-11 rounds by start state, pattern games are shorter (~4-6)
     urgency: float = 3.0                      # multiplier applied to step_cost in the late game
     shaping: bool = True                      # False=disable all shaping (step_cost/urgency/zero_penalty set to 0)
     anti_loop: bool = True                    # cycle detection (actively deviate on a local deadlock)
@@ -70,6 +70,9 @@ class PlayerConfig:
     persist: bool = False
     opp_id: str = ""
     seed: int = 0
+    # Appended last on purpose: adding a field in the middle of the dataclass would shift every
+    # later positional argument (this class is documented as the external contract).
+    opp_open_stats: Optional[Dict[str, float]] = None  # cross-game opponent opening counts; tilts the opening book by the first-round outcome against that prediction
 
 
 def describe(cfg: PlayerConfig) -> str:
@@ -125,6 +128,7 @@ class CouragePlayer:
             loop_risk=self.cfg.loop_risk,
             shaping=self.cfg.shaping,
             opening_book=self._opening_book(),
+            opp_open_stats=self.cfg.opp_open_stats,
             belief_like=belief_like, type_model=type_model,
             rng=random.Random(self.cfg.seed),
             gate=self.cfg.gate, mix_eta=self.cfg.mix_eta,

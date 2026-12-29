@@ -11,8 +11,9 @@ Approach (keeping 3.0's Monte Carlo tuning):
   2. Laplacian smoothing + temperature softening → probability distribution;
   3. Sample the move ⇒ every move is possible, good moves dominate, and it **cannot be
      scripted**;
-  4. Cross-game statistics can lightly bias this distribution (opponent opening preference /
-     our opening score against that opponent).
+  4. Cross-game statistics can tilt this distribution by the first-round outcome against the
+     opponent's predicted opening (a multiplicative exp(weight x EV) tilt, so it can never add
+     mass to a move the book itself gives no probability to).
 
 The opening distribution is itself analyzable: an opponent who repeatedly opens with the same
 move has a stable opening tendency.
@@ -25,7 +26,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from ..core.rules import MOVE_CATEGORY, MOVES_ATTR
+from ..core.rules import MOVE_CATEGORY, MOVES_ATTR, judge
 
 
 def _norm(d: Dict[str, float]) -> Dict[str, float]:
@@ -46,12 +47,26 @@ class OpeningBook:
     # ── sampling ──
     def dist(self, legal: List[str],
              opp_open: Optional[Dict[str, float]] = None,
-             opp_weight: float = 0.8, eps: float = 0.04) -> Dict[str, float]:
+             opp_weight: float = 0.8, eps: float = 0.0) -> Dict[str, float]:
         """The actual opening-move probability distribution (the last step before sampling).
 
         Split out so evaluation can read "how much probability this move originally had" —
         regret computed on expectations is more stable than on the actually sampled move
         (it removes the agent's own sampling noise).
+
+        eps: extra uniform mixing applied at sampling time. The default is 0 because the
+        floor is a build-time property of the book (``safe_book(eps=0.02)`` for the built-in
+        book, ``build_style_book(eps=0.04)`` for the trained one); a non-zero default here
+        stacked a second floor on top of the first one (measured: 0.98 x 0.96 -> 5.9% uniform
+        mass for the built-in book instead of the intended 2%). A book built with eps=0 has no
+        floor at all, so keep the floor at build time.
+
+        opp_open: predicted distribution of the opponent's opening. When given, the book is
+        tilted by the first-round outcome against it: ``p(m) ~ p_book(m) * exp(w * EV(m))``
+        with ``EV(m) = sum_b opp_open(b) * judge(m, b)`` (ties contribute 0). The tilt is
+        multiplicative, so a move the book gives no probability to stays at zero — an earlier
+        linear blend toward the opponent's distribution mimicked the opponent's opening and
+        could hand 80% of the mass to a dominated move such as 跳.
         """
         legal = [m for m in legal if m]
         if not legal:
@@ -67,19 +82,20 @@ class OpeningBook:
         if opp_open:
             q = _norm({m: float(opp_open.get(m, 0.0)) for m in legal})
             w = max(0.0, min(1.0, opp_weight))
-            p = {m: (1.0 - w) * p[m] + w * q.get(m, 0.0) for m in legal}
-            p = _norm(p)
+            ev = {m: sum(q.get(b, 0.0) * judge(m, b) for b in legal) for m in legal}
+            p = _norm({m: p[m] * math.exp(w * ev[m]) for m in legal})
         return p
 
     def sample(self, legal: List[str], rng: Optional[random.Random] = None,
                opp_open: Optional[Dict[str, float]] = None,
-               opp_weight: float = 0.8, eps: float = 0.04) -> Optional[str]:
+               opp_weight: float = 0.8, eps: float = 0.0) -> Optional[str]:
         """Sample an opening move from the distribution.
 
-        eps         : mix with the uniform distribution, guaranteeing "any legal move can appear".
-        opp_open    : opponent's opening tendency from cross-game statistics; lightly biased
-                      by first-round expected payoff.
-        opp_weight  : bias strength (0 disables it).
+        eps         : extra uniform mixing; 0 by default because the book already carries its
+                      floor where it was built (see ``dist``).
+        opp_open    : predicted distribution of the opponent's opening; the book is tilted by
+                      the first-round outcome against it (see ``dist``).
+        opp_weight  : tilt strength in exp(weight x EV); 0 disables it.
         """
         rng = rng or random.Random()
         p = self.dist(legal, opp_open=opp_open, opp_weight=opp_weight, eps=eps)
@@ -142,12 +158,21 @@ def scores_to_probs(scores: Dict[str, float], temp: float = 0.12,
 DEFAULT_BOOK_NAME = "opening_mode0.json"
 
 # Built-in "safe opening" distribution (fallback when there is no trained artifact).
-# Basis: at 3 qi no move can break through 防御 (def3), so the opening 防御 cannot lose this
-# round; the remaining mass only creates randomness (to avoid being scripted), it is not the
-# primary choice.
+# Relative weights, normalised by ``safe_book``; they sum to 1 so the dict is also a valid
+# probability vector on its own.
+# Basis: 防御 is the only opening that cannot lose round 1 at 3 qi (def 3 blocks every attack
+# affordable at 3 qi) and 雷切 is the only other one that cannot lose (it hits 跳 and ties
+# 防御). The exact equilibrium opening at (3,3) is 防御 .48 / 吐气 .30 / 雷切 .11 / 双馒 .07 /
+# 馒头 .04 and never 跳 (跳's exact Q is -0.21, the only dominated opening), but against
+# scripted attackers 吐气 is the worst opening (Q = -0.75..-1.00 vs aggressive / mirror /
+# converter / pressure / strong), so the built-in book stays 防御-heavy and only drops 跳:
+# the book's whole value deficit against an equilibrium opponent (-0.0027) came from the 1.3%
+# mass on 跳 (0.0131 x -0.208; the other five openings are all worth ~0 against it).
+# 跳 is ~0, not exactly 0: the book's own eps floor keeps a residual (0.33% before the style
+# prior, 0.12% in the shipped balanced distribution).
 _SAFE_WEIGHTS = {
-    "防御": 0.70, "双馒": 0.13, "雷切": 0.08,
-    "吐气": 0.06, "馒头": 0.02, "跳": 0.01, "无气拨": 0.05,
+    "防御": 0.67, "双馒": 0.12, "雷切": 0.085,
+    "吐气": 0.055, "馒头": 0.02, "跳": 0.0, "无气拨": 0.05,
 }
 
 

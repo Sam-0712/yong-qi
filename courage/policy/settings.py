@@ -78,5 +78,9 @@ def apply_settings(policy: Dict[str, float], legal: List[str],
     return {m: v / t for m, v in q.items()}
 
 
-# Default off-policy random noise per mode: the no-qi-deflect mode is naturally prone to long cycles, so give it more noise.
-DEFAULT_NOISE_BY_MODE: Dict[int, float] = {0: 0.0, 1: 0.3}
+# Default off-policy random noise per mode. Both modes stay at 0.0: mode 1 (no-qi deflect)
+# was measured at 0.3 to cost 11-14pp of win rate at (0,0) (13 patterns, 20/30 games per
+# pattern: 0.981 -> 0.842 and 0.967 -> 0.872) with no timeout benefit (0 timeouts either way),
+# so the extra noise is not worth it. Kept as a per-mode table in case a mode needs a
+# different default later.
+DEFAULT_NOISE_BY_MODE: Dict[int, float] = {0: 0.0, 1: 0.0}

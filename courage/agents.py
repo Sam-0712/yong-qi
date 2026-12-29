@@ -111,7 +111,7 @@ class OnlineBRAgent:
                  zero_penalty: float = 0.0,
                  opening_book=None,
                  opp_open_stats: Optional[Dict[str, float]] = None,
-                 round_total: int = 15,
+                 round_total: int = 10,
                  urgency: float = 3.0, anti_loop: bool = True, loop_risk: float = 0.9,
                  belief_like=None, type_model=None,
                  gate: str = "switch", mix_eta: float = 1.0,
